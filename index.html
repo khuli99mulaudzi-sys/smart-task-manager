@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Task Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+:root {
+  --bg:#0a0a0f; --surface:#12121a; --card:#1a1a26; --border:#2a2a3d;
+  --accent:#6c63ff; --a2:#ff6584; --a3:#43e97b; --a4:#f7971e;
+  --text:#e8e8f0; --muted:#6b6b8a;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;}
+
+/* ── Sidebar ── */
+.sidebar{width:230px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 0;position:fixed;height:100vh;z-index:100;}
+.logo{padding:0 22px 24px;border-bottom:1px solid var(--border);}
+.logo-mark{font-size:21px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(135deg,var(--accent),var(--a2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.logo-sub{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px;font-family:'DM Mono',monospace;}
+nav{margin-top:18px;flex:1;}
+.nav-item{display:flex;align-items:center;gap:11px;padding:12px 22px;color:var(--muted);font-size:14px;font-weight:600;transition:all .2s;position:relative;cursor:pointer;user-select:none;}
+.nav-item:hover{color:var(--text);background:rgba(108,99,255,.08);}
+.nav-item.active{color:var(--accent);background:rgba(108,99,255,.12);}
+.nav-item.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);border-radius:0 2px 2px 0;}
+.nav-item svg{width:17px;height:17px;flex-shrink:0;stroke:currentColor;fill:none;}
+.sidebar-footer{padding:18px 22px;border-top:1px solid var(--border);}
+.stats-pill{background:rgba(108,99,255,.12);border:1px solid rgba(108,99,255,.28);border-radius:10px;padding:11px 13px;font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);}
+.stats-pill strong{color:var(--accent);font-size:22px;display:block;font-weight:800;letter-spacing:-1px;}
+
+/* ── Main ── */
+.main{margin-left:230px;flex:1;min-height:100vh;display:flex;flex-direction:column;}
+
+/* ── Topbar ── */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:13px 32px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:50;}
+.topbar-title{font-size:17px;font-weight:800;flex:1;}
+.topbar-title span{color:var(--muted);font-weight:400;font-size:11px;margin-left:8px;font-family:'DM Mono',monospace;}
+.search-wrap{flex:1;position:relative;max-width:340px;}
+.search-wrap input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 13px 8px 36px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;outline:none;transition:border-color .2s;}
+.search-wrap input:focus{border-color:var(--accent);}
+.search-wrap input::placeholder{color:var(--muted);}
+.search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;stroke:var(--muted);fill:none;pointer-events:none;}
+.filter-group{display:flex;gap:7px;}
+select{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 11px;color:var(--text);font-family:'Syne',sans-serif;font-size:12px;outline:none;cursor:pointer;transition:border-color .2s;}
+select:focus{border-color:var(--accent);}
+option{background:var(--card);}
+.btn-add{background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;border:none;border-radius:10px;padding:8px 16px;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;transition:opacity .2s,transform .1s;white-space:nowrap;}
+.btn-add:hover{opacity:.87;transform:translateY(-1px);}
+.btn-add svg{width:14px;height:14px;stroke:#fff;fill:none;}
+.refresh-btn{background:transparent;border:1px solid var(--border);border-radius:10px;color:var(--muted);padding:7px 13px;cursor:pointer;font-family:'Syne',sans-serif;font-size:13px;display:flex;align-items:center;gap:6px;transition:all .2s;}
+.refresh-btn:hover{border-color:var(--accent);color:var(--accent);}
+.refresh-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;}
+
+/* ── Pages ── */
+.page{display:none;flex-direction:column;flex:1;}
+.page.active{display:flex;}
+.content{padding:26px 32px;flex:1;}
+
+/* ── Summary Cards ── */
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:24px;}
+.summary-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s;}
+.summary-card:hover{transform:translateY(-2px);border-color:rgba(108,99,255,.4);}
+.summary-card::after{content:'';position:absolute;top:-16px;right:-16px;width:80px;height:80px;border-radius:50%;opacity:.07;}
+.summary-card:nth-child(1)::after{background:var(--accent);}
+.summary-card:nth-child(2)::after{background:var(--a3);}
+.summary-card:nth-child(3)::after{background:var(--a4);}
+.summary-card:nth-child(4)::after{background:var(--a2);}
+.card-icon-wrap{position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);}
+.card-icon-wrap svg{width:15px;height:15px;stroke:var(--muted);fill:none;}
+.card-label{font-size:10px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;font-family:'DM Mono',monospace;}
+.card-value{font-size:32px;font-weight:800;margin:6px 0 2px;letter-spacing:-1px;}
+.card-sub{font-size:11px;color:var(--muted);}
+
+/* ── Progress ── */
+.progress-section{margin-bottom:24px;}
+.progress-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+.progress-label{font-size:12px;color:var(--muted);}
+.progress-pct{font-size:12px;font-family:'DM Mono',monospace;color:var(--a3);}
+.progress-bar{height:6px;background:var(--border);border-radius:99px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--a3));border-radius:99px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+
+/* ── Tasks ── */
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.section-title{font-size:15px;font-weight:700;}
+.task-count{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);background:var(--card);border:1px solid var(--border);border-radius:20px;padding:3px 10px;}
+.task-list{display:flex;flex-direction:column;gap:7px;}
+.task-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:13px 16px;display:flex;align-items:center;gap:12px;transition:all .2s;animation:slideIn .22s ease forwards;}
+@keyframes slideIn{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:translateY(0);}}
+.task-card:hover{border-color:rgba(108,99,255,.32);}
+.task-card.done{opacity:.58;}
+.priority-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.priority-dot.high{background:#ff6584;box-shadow:0 0 6px #ff6584;}
+.priority-dot.medium{background:#f7971e;box-shadow:0 0 6px #f7971e;}
+.priority-dot.low{background:#43e97b;box-shadow:0 0 6px #43e97b;}
+.task-info{flex:1;min-width:0;}
+.task-title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.task-card.done .task-title{text-decoration:line-through;}
+.task-meta{display:flex;align-items:center;gap:9px;margin-top:3px;flex-wrap:wrap;}
+.task-desc{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px;}
+.task-date{font-size:11px;font-family:'DM Mono',monospace;color:var(--muted);display:flex;align-items:center;gap:3px;}
+.task-date svg{width:10px;height:10px;stroke:currentColor;fill:none;}
+.task-date.overdue{color:#ff6584;}
+.badge{font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;padding:2px 8px;border-radius:20px;font-family:'DM Mono',monospace;white-space:nowrap;flex-shrink:0;}
+.bp-high{background:rgba(255,101,132,.12);color:#ff6584;border:1px solid rgba(255,101,132,.25);}
+.bp-medium{background:rgba(247,151,30,.12);color:#f7971e;border:1px solid rgba(247,151,30,.25);}
+.bp-low{background:rgba(67,233,123,.12);color:#43e97b;border:1px solid rgba(67,233,123,.25);}
+.bs-pending{background:rgba(108,99,255,.12);color:#6c63ff;border:1px solid rgba(108,99,255,.25);}
+.bs-inprogress{background:rgba(247,151,30,.12);color:#f7971e;border:1px solid rgba(247,151,30,.25);}
+.bs-completed{background:rgba(67,233,123,.12);color:#43e97b;border:1px solid rgba(67,233,123,.25);}
+.task-actions{display:flex;gap:4px;flex-shrink:0;}
+.btn-icon{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.btn-icon svg{width:13px;height:13px;stroke:currentColor;fill:none;}
+.btn-icon:hover{border-color:var(--accent);color:var(--accent);background:rgba(108,99,255,.1);}
+.btn-icon.del:hover{border-color:#ff6584;color:#ff6584;background:rgba(255,101,132,.1);}
+.empty-state{text-align:center;padding:56px 20px;color:var(--muted);}
+.empty-state svg{width:40px;height:40px;stroke:var(--border);fill:none;margin:0 auto 12px;display:block;}
+.empty-state p{font-size:13px;}
+
+/* ── Modal ── */
+.overlay{position:fixed;inset:0;background:rgba(10,10,15,.84);backdrop-filter:blur(6px);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;}
+.overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:18px;width:480px;max-width:93vw;padding:26px 28px;transform:translateY(14px) scale(.97);transition:transform .2s;}
+.overlay.open .modal{transform:translateY(0) scale(1);}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.modal-title{font-size:17px;font-weight:800;}
+.modal-close{background:transparent;border:none;cursor:pointer;color:var(--muted);display:flex;border-radius:6px;padding:3px;transition:color .15s;}
+.modal-close:hover{color:var(--text);}
+.modal-close svg{width:18px;height:18px;stroke:currentColor;fill:none;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:10px;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;font-family:'DM Mono',monospace;margin-bottom:6px;}
+.form-group input,.form-group select,.form-group textarea{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;outline:none;transition:border-color .2s;}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);}
+.form-group textarea{resize:vertical;min-height:68px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px;}
+.btn-cancel{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:9px;padding:8px 16px;font-family:'Syne',sans-serif;font-size:13px;cursor:pointer;transition:all .15s;}
+.btn-cancel:hover{border-color:var(--muted);color:var(--text);}
+.btn-save{background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;border:none;border-radius:9px;padding:8px 20px;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:opacity .15s;}
+.btn-save:hover{opacity:.87;}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:22px;right:22px;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:11px 16px;font-size:13px;display:flex;align-items:center;gap:8px;z-index:999;transform:translateY(80px);transition:transform .26s cubic-bezier(.4,0,.2,1);box-shadow:0 8px 28px rgba(0,0,0,.45);}
+.toast svg{width:14px;height:14px;stroke:currentColor;fill:none;flex-shrink:0;}
+.toast.show{transform:translateY(0);}
+.toast.success{border-color:#43e97b;color:#43e97b;}
+.toast.error{border-color:#ff6584;color:#ff6584;}
+.toast-msg{color:var(--text);}
+
+/* ── Analytics ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:22px;}
+.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:16px 13px;text-align:center;transition:transform .2s,border-color .2s;}
+.kpi-card:hover{transform:translateY(-2px);border-color:rgba(108,99,255,.32);}
+.kpi-icon{display:flex;justify-content:center;margin-bottom:6px;}
+.kpi-icon svg{width:21px;height:21px;stroke:var(--muted);fill:none;}
+.kpi-value{font-size:26px;font-weight:800;letter-spacing:-1px;}
+.kpi-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;font-family:'DM Mono',monospace;margin-top:3px;}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:18px;}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:20px;}
+.chart-card.full{grid-column:1/-1;}
+.chart-title{font-size:14px;font-weight:700;margin-bottom:2px;}
+.chart-sub{font-size:10px;color:var(--muted);margin-bottom:15px;font-family:'DM Mono',monospace;}
+.ring-wrap{display:flex;align-items:center;gap:24px;}
+.ring-canvas-wrap{position:relative;flex-shrink:0;}
+.ring-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;}
+.ring-center .pct{font-size:24px;font-weight:800;}
+.ring-center .lbl{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;}
+.ring-legend{flex:1;}
+.legend-item{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.legend-info{flex:1;}
+.legend-name{font-size:12px;font-weight:600;}
+.legend-count{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;}
+.legend-bar{height:3px;background:var(--border);border-radius:99px;margin-top:3px;overflow:hidden;}
+.legend-bar-fill{height:100%;border-radius:99px;}
+.insights-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;}
+.insight-card{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:18px;display:flex;gap:13px;align-items:flex-start;}
+.insight-icon-wrap{width:38px;height:38px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.04);border:1px solid var(--border);}
+.insight-icon-wrap svg{width:18px;height:18px;stroke:var(--muted);fill:none;}
+.insight-title{font-size:12px;font-weight:700;margin-bottom:2px;}
+.insight-val{font-size:22px;font-weight:800;}
+.insight-sub{font-size:11px;color:var(--muted);margin-top:1px;}
+
+/* ── Responsive ── */
+@media(max-width:960px){
+  .sidebar{width:60px;}
+  .logo,.nav-item span,.sidebar-footer{display:none;}
+  .main{margin-left:60px;}
+  .summary-grid{grid-template-columns:repeat(2,1fr);}
+  .kpi-grid{grid-template-columns:repeat(3,1fr);}
+  .charts-grid{grid-template-columns:1fr;}
+  .chart-card.full{grid-column:1;}
+  .insights-grid{grid-template-columns:1fr;}
+  .content{padding:18px 14px;}
+  .topbar{padding:11px 14px;gap:7px;}
+  .form-row{grid-template-columns:1fr;}
+}
+@media(max-width:600px){
+  .filter-group{display:none;}
+  .summary-grid,.kpi-grid{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ Sidebar ══ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">TaskFlow</div>
+    <div class="logo-sub">Smart Manager</div>
+  </div>
+  <nav>
+    <div class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard')">
+      <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
+    </div>
+    <div class="nav-item" id="nav-analytics" onclick="showPage('analytics')">
+      <i data-lucide="bar-chart-2"></i><span>Analytics</span>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="stats-pill">
+      <strong id="sidebar-total">0</strong>Total Tasks
+    </div>
+  </div>
+</aside>
+
+<!-- ══ Main ══ -->
+<div class="main">
+
+  <!-- Dashboard topbar -->
+  <div class="topbar" id="topbar-dashboard">
+    <div class="search-wrap">
+      <i data-lucide="search"></i>
+      <input type="text" id="search" placeholder="Search tasks…" oninput="renderTasks()">
+    </div>
+    <div class="filter-group">
+      <select id="filter-priority" onchange="renderTasks()">
+        <option value="">All Priorities</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <select id="filter-status" onchange="renderTasks()">
+        <option value="">All Status</option>
+        <option value="pending">Pending</option>
+        <option value="in-progress">In Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+    </div>
+    <button class="btn-add" onclick="openModal()">
+      <i data-lucide="plus"></i>Add Task
+    </button>
+  </div>
+
+  <!-- Analytics topbar -->
+  <div class="topbar" id="topbar-analytics" style="display:none;">
+    <div class="topbar-title">Analytics <span id="updated-at"></span></div>
+    <button class="refresh-btn" onclick="renderAnalytics()">
+      <i data-lucide="refresh-cw"></i>Refresh
+    </button>
+  </div>
+
+  <!-- ══ Dashboard Page ══ -->
+  <div class="page active" id="page-dashboard">
+    <div class="content">
+
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="card-icon-wrap"><i data-lucide="clipboard-list"></i></div>
+          <div class="card-label">Total Tasks</div>
+          <div class="card-value" id="s-total">0</div>
+          <div class="card-sub">All time</div>
+        </div>
+        <div class="summary-card">
+          <div class="card-icon-wrap"><i data-lucide="check-circle-2"></i></div>
+          <div class="card-label">Completed</div>
+          <div class="card-value" id="s-completed" style="color:var(--a3)">0</div>
+          <div class="card-sub">Done</div>
+        </div>
+        <div class="summary-card">
+          <div class="card-icon-wrap"><i data-lucide="zap"></i></div>
+          <div class="card-label">In Progress</div>
+          <div class="card-value" id="s-inprogress" style="color:var(--a4)">0</div>
+          <div class="card-sub">Active</div>
+        </div>
+        <div class="summary-card">
+          <div class="card-icon-wrap"><i data-lucide="alert-circle"></i></div>
+          <div class="card-label">Overdue</div>
+          <div class="card-value" id="s-overdue" style="color:var(--a2)">0</div>
+          <div class="card-sub">Past due</div>
+        </div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-header">
+          <span class="progress-label">Overall Completion Rate</span>
+          <span class="progress-pct" id="prog-pct">0%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Tasks</div>
+        <div class="task-count" id="task-count">0 tasks</div>
+      </div>
+      <div class="task-list" id="task-list"></div>
+
+    </div>
+  </div>
+
+  <!-- ══ Analytics Page ══ -->
+  <div class="page" id="page-analytics">
+    <div class="content">
+
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-icon"><i data-lucide="layers"></i></div><div class="kpi-value" id="k-total" style="color:var(--accent)">0</div><div class="kpi-label">Total</div></div>
+        <div class="kpi-card"><div class="kpi-icon"><i data-lucide="check-circle-2"></i></div><div class="kpi-value" id="k-completed" style="color:var(--a3)">0</div><div class="kpi-label">Done</div></div>
+        <div class="kpi-card"><div class="kpi-icon"><i data-lucide="zap"></i></div><div class="kpi-value" id="k-inprogress" style="color:var(--a4)">0</div><div class="kpi-label">Active</div></div>
+        <div class="kpi-card"><div class="kpi-icon"><i data-lucide="clock"></i></div><div class="kpi-value" id="k-pending" style="color:var(--muted)">0</div><div class="kpi-label">Pending</div></div>
+        <div class="kpi-card"><div class="kpi-icon"><i data-lucide="alert-triangle"></i></div><div class="kpi-value" id="k-overdue" style="color:var(--a2)">0</div><div class="kpi-label">Overdue</div></div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">Status Breakdown</div>
+          <div class="chart-sub">Distribution by current state</div>
+          <div class="ring-wrap">
+            <div class="ring-canvas-wrap">
+              <canvas id="donut-chart" width="155" height="155"></canvas>
+              <div class="ring-center">
+                <div class="pct" id="ring-pct" style="color:var(--a3)">0%</div>
+                <div class="lbl">complete</div>
+              </div>
+            </div>
+            <div class="ring-legend" id="donut-legend"></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Priority Distribution</div>
+          <div class="chart-sub">Tasks grouped by urgency</div>
+          <canvas id="priority-chart" height="155"></canvas>
+        </div>
+        <div class="chart-card full">
+          <div class="chart-title">Weekly Productivity</div>
+          <div class="chart-sub">Tasks created vs completed — last 7 days</div>
+          <canvas id="weekly-chart" height="95"></canvas>
+        </div>
+      </div>
+
+      <div class="insights-grid">
+        <div class="insight-card">
+          <div class="insight-icon-wrap"><i data-lucide="trophy"></i></div>
+          <div><div class="insight-title">Completion Rate</div><div class="insight-val" id="ins-rate" style="color:var(--a3)">0%</div><div class="insight-sub">of all tasks finished</div></div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-icon-wrap"><i data-lucide="trending-up"></i></div>
+          <div><div class="insight-title">Completed This Week</div><div class="insight-val" id="ins-week" style="color:var(--accent)">0</div><div class="insight-sub">tasks wrapped up</div></div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-icon-wrap"><i data-lucide="bell-ring"></i></div>
+          <div><div class="insight-title">Need Attention</div><div class="insight-val" id="ins-attention" style="color:var(--a2)">0</div><div class="insight-sub">overdue tasks</div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div><!-- .main -->
+
+<!-- ══ Modal ══ -->
+<div class="overlay" id="overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Add New Task</div>
+      <button class="modal-close" onclick="closeModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="form-group">
+      <label>Task Title</label>
+      <input type="text" id="f-title" placeholder="Enter task title…">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="f-desc" placeholder="Brief description…"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="f-priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="f-status"><option value="pending" selected>Pending</option><option value="in-progress">In Progress</option><option value="completed">Completed</option></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Due Date</label>
+      <input type="date" id="f-due">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveTask()">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Toast ══ -->
+<div class="toast" id="toast">
+  <i id="toast-icon" data-lucide="check-circle-2"></i>
+  <span class="toast-msg" id="toast-msg"></span>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  DATA — localStorage persistence
+// ══════════════════════════════════════════
+const STORAGE_KEY = 'stm_tasks_v1';
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+function saveData(tasks) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+}
+
+// Seed default tasks on first load
+function maybeSeed() {
+  if (loadData().length) return;
+  const today = new Date();
+  const d = (offset) => {
+    const dt = new Date(today);
+    dt.setDate(dt.getDate() + offset);
+    return dt.toISOString().split('T')[0];
+  };
+  const ts = (offset) => {
+    const dt = new Date(today);
+    dt.setDate(dt.getDate() + offset);
+    return dt.toISOString();
+  };
+  const seeds = [
+    {title:'Design new landing page',   desc:'Redesign the homepage with modern aesthetics', priority:'high',   status:'completed',  due:d(-2), createdAt:ts(-4), completedAt:ts(-1)},
+    {title:'Fix authentication bug',    desc:'JWT token expiry not handled correctly',       priority:'high',   status:'in-progress',due:d(1),  createdAt:ts(-3), completedAt:null},
+    {title:'Write unit tests',          desc:'Cover core modules with pytest',               priority:'medium', status:'pending',     due:d(3),  createdAt:ts(-2), completedAt:null},
+    {title:'Update API documentation',  desc:'Add new endpoints to Swagger docs',            priority:'low',    status:'completed',   due:d(-5), createdAt:ts(-7), completedAt:ts(-3)},
+    {title:'Database optimization',     desc:'Add indexes to slow queries',                  priority:'high',   status:'completed',   due:d(-7), createdAt:ts(-9), completedAt:ts(-6)},
+    {title:'Set up CI/CD pipeline',     desc:'Configure GitHub Actions for auto deploy',     priority:'medium', status:'in-progress', due:d(5),  createdAt:ts(-1), completedAt:null},
+    {title:'Code review session',       desc:'Review PRs from team members',                 priority:'low',    status:'pending',     due:d(2),  createdAt:ts(-1), completedAt:null},
+    {title:'Security audit',            desc:'Run penetration testing tools',                priority:'high',   status:'completed',   due:d(-10),createdAt:ts(-12),completedAt:ts(-9)},
+    {title:'Mobile responsive fixes',   desc:'Fix layout issues on small screens',           priority:'medium', status:'completed',   due:d(-3), createdAt:ts(-5), completedAt:ts(-2)},
+    {title:'Performance profiling',     desc:'Identify and fix bottlenecks',                 priority:'medium', status:'pending',     due:d(7),  createdAt:ts(0),  completedAt:null},
+  ];
+  saveData(seeds.map((s, i) => ({id: Date.now() + i, title:s.title, description:s.desc, priority:s.priority, status:s.status, due_date:s.due, created_at:s.createdAt, completed_at:s.completedAt})));
+}
+
+// ══════════════════════════════════════════
+//  PAGE SWITCHING
+// ══════════════════════════════════════════
+function showPage(page) {
+  ['dashboard','analytics'].forEach(p => {
+    document.getElementById(`page-${p}`).classList.toggle('active', p===page);
+    document.getElementById(`nav-${p}`).classList.toggle('active', p===page);
+    document.getElementById(`topbar-${p}`).style.display = p===page ? 'flex' : 'none';
+  });
+  if (page==='analytics') renderAnalytics();
+}
+
+// ══════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════
+function getStats() {
+  const tasks = loadData();
+  const today = new Date().toISOString().split('T')[0];
+  return {
+    tasks,
+    total:      tasks.length,
+    completed:  tasks.filter(t=>t.status==='completed').length,
+    inprogress: tasks.filter(t=>t.status==='in-progress').length,
+    pending:    tasks.filter(t=>t.status==='pending').length,
+    overdue:    tasks.filter(t=>t.due_date && t.due_date < today && t.status!=='completed').length,
+  };
+}
+
+function renderDashboard() {
+  const st = getStats();
+  document.getElementById('s-total').textContent     = st.total;
+  document.getElementById('s-completed').textContent = st.completed;
+  document.getElementById('s-inprogress').textContent= st.inprogress;
+  document.getElementById('s-overdue').textContent   = st.overdue;
+  document.getElementById('sidebar-total').textContent = st.total;
+  const pct = st.total ? Math.round(st.completed/st.total*100) : 0;
+  document.getElementById('prog-pct').textContent = pct+'%';
+  document.getElementById('prog-fill').style.width = pct+'%';
+  renderTasks();
+}
+
+function renderTasks() {
+  const search   = document.getElementById('search').value.toLowerCase();
+  const priority = document.getElementById('filter-priority').value;
+  const status   = document.getElementById('filter-status').value;
+  let tasks = loadData();
+  if (search)   tasks = tasks.filter(t=>(t.title+t.description).toLowerCase().includes(search));
+  if (priority) tasks = tasks.filter(t=>t.priority===priority);
+  if (status)   tasks = tasks.filter(t=>t.status===status);
+
+  const list = document.getElementById('task-list');
+  document.getElementById('task-count').textContent = `${tasks.length} task${tasks.length!==1?'s':''}`;
+
+  if (!tasks.length) {
+    list.innerHTML = `<div class="empty-state"><i data-lucide="search-x"></i><p>No tasks found. Adjust filters or add a new one.</p></div>`;
+    lucide.createIcons(); return;
+  }
+
+  const today = new Date().toISOString().split('T')[0];
+  list.innerHTML = tasks.map(t => {
+    const overdue = t.due_date && t.due_date < today && t.status!=='completed';
+    const sk = t.status==='in-progress' ? 'inprogress' : t.status;
+    const sl = t.status==='in-progress' ? 'In Progress' : cap(t.status);
+    return `<div class="task-card ${t.status==='completed'?'done':''}">
+      <div class="priority-dot ${t.priority}"></div>
+      <div class="task-info">
+        <div class="task-title">${esc(t.title)}</div>
+        <div class="task-meta">
+          ${t.description ? `<div class="task-desc">${esc(t.description)}</div>` : ''}
+          ${t.due_date ? `<div class="task-date ${overdue?'overdue':''}"><i data-lucide="calendar"></i>${t.due_date}${overdue?' · overdue':''}</div>` : ''}
+        </div>
+      </div>
+      <div class="badge bp-${t.priority}">${t.priority}</div>
+      <div class="badge bs-${sk}">${sl}</div>
+      <div class="task-actions">
+        <button class="btn-icon" onclick='editTask(${JSON.stringify(t.id)})' title="Edit"><i data-lucide="pencil"></i></button>
+        <button class="btn-icon del" onclick="deleteTask(${t.id})" title="Delete"><i data-lucide="trash-2"></i></button>
+      </div>
+    </div>`;
+  }).join('');
+  lucide.createIcons();
+}
+
+function cap(s) { return s.charAt(0).toUpperCase()+s.slice(1); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ══════════════════════════════════════════
+//  MODAL
+// ══════════════════════════════════════════
+let editingId = null;
+
+function openModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Add New Task';
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-desc').value  = '';
+  document.getElementById('f-priority').value = 'medium';
+  document.getElementById('f-status').value   = 'pending';
+  document.getElementById('f-due').value = '';
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  editingId = null;
+}
+function handleOverlayClick(e) {
+  if (e.target===document.getElementById('overlay')) closeModal();
+}
+function editTask(id) {
+  const t = loadData().find(t=>t.id===id);
+  if (!t) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = 'Edit Task';
+  document.getElementById('f-title').value    = t.title;
+  document.getElementById('f-desc').value     = t.description || '';
+  document.getElementById('f-priority').value = t.priority;
+  document.getElementById('f-status').value   = t.status;
+  document.getElementById('f-due').value      = t.due_date || '';
+  document.getElementById('overlay').classList.add('open');
+}
+function saveTask() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { showToast('Task title is required', 'error'); return; }
+  const tasks = loadData();
+  const status = document.getElementById('f-status').value;
+  if (editingId) {
+    const idx = tasks.findIndex(t=>t.id===editingId);
+    if (idx>-1) {
+      const prev = tasks[idx];
+      tasks[idx] = { ...prev, title,
+        description: document.getElementById('f-desc').value,
+        priority:    document.getElementById('f-priority').value,
+        status,
+        due_date:    document.getElementById('f-due').value,
+        completed_at: status==='completed' ? (prev.completed_at||new Date().toISOString()) : null,
+      };
+    }
+    showToast('Task updated!');
+  } else {
+    tasks.unshift({
+      id: Date.now(),
+      title,
+      description: document.getElementById('f-desc').value,
+      priority:    document.getElementById('f-priority').value,
+      status,
+      due_date:    document.getElementById('f-due').value,
+      created_at:  new Date().toISOString(),
+      completed_at: status==='completed' ? new Date().toISOString() : null,
+    });
+    showToast('Task created!');
+  }
+  saveData(tasks);
+  closeModal();
+  renderDashboard();
+}
+function deleteTask(id) {
+  if (!confirm('Delete this task?')) return;
+  saveData(loadData().filter(t=>t.id!==id));
+  showToast('Task deleted');
+  renderDashboard();
+}
+
+// ══════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════
+function showToast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.className = `toast ${type}`;
+  document.getElementById('toast-msg').textContent = msg;
+  const ic = document.getElementById('toast-icon');
+  ic.setAttribute('data-lucide', type==='success'?'check-circle-2':'alert-circle');
+  lucide.createIcons();
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2700);
+}
+
+// ══════════════════════════════════════════
+//  ANALYTICS
+// ══════════════════════════════════════════
+let donutChart, priorityChart, weeklyChart;
+
+function renderAnalytics() {
+  const st = getStats();
+  const tasks = st.tasks;
+  document.getElementById('updated-at').textContent = `· ${new Date().toLocaleTimeString()}`;
+  document.getElementById('k-total').textContent     = st.total;
+  document.getElementById('k-completed').textContent = st.completed;
+  document.getElementById('k-inprogress').textContent= st.inprogress;
+  document.getElementById('k-pending').textContent   = st.pending;
+  document.getElementById('k-overdue').textContent   = st.overdue;
+  const rate = st.total ? Math.round(st.completed/st.total*100) : 0;
+  document.getElementById('ring-pct').textContent = rate+'%';
+  document.getElementById('ins-rate').textContent = rate+'%';
+  document.getElementById('ins-attention').textContent = st.overdue;
+
+  // Weekly
+  const weekly = [];
+  for (let i=6;i>=0;i--) {
+    const dt = new Date(); dt.setDate(dt.getDate()-i);
+    const day = dt.toISOString().split('T')[0];
+    const label = dt.toLocaleDateString('en',{weekday:'short'});
+    const created   = tasks.filter(t=>t.created_at   && t.created_at.startsWith(day)).length;
+    const completed = tasks.filter(t=>t.completed_at && t.completed_at.startsWith(day)).length;
+    weekly.push({label, created, completed});
+  }
+  document.getElementById('ins-week').textContent = weekly.reduce((s,d)=>s+d.completed,0);
+
+  buildDonut(st);
+  buildPriority(tasks);
+  buildWeekly(weekly);
+}
+
+function buildDonut(st) {
+  const ctx = document.getElementById('donut-chart').getContext('2d');
+  const total = st.total||1;
+  const seg = [
+    {label:'Completed',   value:st.completed,  color:'#43e97b'},
+    {label:'In Progress', value:st.inprogress, color:'#f7971e'},
+    {label:'Pending',     value:st.pending,    color:'#6c63ff'},
+  ];
+  if (donutChart) donutChart.destroy();
+  donutChart = new Chart(ctx,{
+    type:'doughnut',
+    data:{labels:seg.map(s=>s.label),datasets:[{data:seg.map(s=>s.value),backgroundColor:seg.map(s=>s.color),borderColor:'#1a1a26',borderWidth:3,hoverOffset:5}]},
+    options:{cutout:'72%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${c.parsed} (${Math.round(c.parsed/total*100)}%)`}}},animation:{duration:800}}
+  });
+  document.getElementById('donut-legend').innerHTML = seg.map(s=>`
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${s.color}"></div>
+      <div class="legend-info">
+        <div class="legend-name">${s.label}</div>
+        <div class="legend-count">${s.value} · ${Math.round(s.value/total*100)}%</div>
+        <div class="legend-bar"><div class="legend-bar-fill" style="width:${Math.round(s.value/total*100)}%;background:${s.color}"></div></div>
+      </div>
+    </div>`).join('');
+}
+
+function buildPriority(tasks) {
+  const ctx = document.getElementById('priority-chart').getContext('2d');
+  const pd = {high:0,medium:0,low:0};
+  tasks.forEach(t=>pd[t.priority]++);
+  if (priorityChart) priorityChart.destroy();
+  priorityChart = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['High','Medium','Low'],
+      datasets:[{data:[pd.high,pd.medium,pd.low],
+        backgroundColor:['rgba(255,101,132,.65)','rgba(247,151,30,.65)','rgba(67,233,123,.65)'],
+        borderColor:['#ff6584','#f7971e','#43e97b'],
+        borderWidth:2,borderRadius:8,borderSkipped:false}]
+    },
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'rgba(42,42,61,.5)'},ticks:{color:'#6b6b8a',font:{family:'DM Mono'}}},
+        y:{grid:{color:'rgba(42,42,61,.5)'},ticks:{color:'#6b6b8a',font:{family:'DM Mono'},stepSize:1},beginAtZero:true}
+      },
+      animation:{duration:800}
+    }
+  });
+}
+
+function buildWeekly(weekly) {
+  const ctx = document.getElementById('weekly-chart').getContext('2d');
+  if (weeklyChart) weeklyChart.destroy();
+  weeklyChart = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:weekly.map(d=>d.label),
+      datasets:[
+        {label:'Created',   data:weekly.map(d=>d.created),   borderColor:'#6c63ff',backgroundColor:'rgba(108,99,255,.1)', borderWidth:2.5,fill:true,tension:.45,pointBackgroundColor:'#6c63ff',pointRadius:4},
+        {label:'Completed', data:weekly.map(d=>d.completed), borderColor:'#43e97b',backgroundColor:'rgba(67,233,123,.07)',borderWidth:2.5,fill:true,tension:.45,pointBackgroundColor:'#43e97b',pointRadius:4}
+      ]
+    },
+    options:{
+      plugins:{legend:{labels:{color:'#6b6b8a',font:{family:'DM Mono',size:11},boxWidth:10,padding:16}}},
+      scales:{
+        x:{grid:{color:'rgba(42,42,61,.4)'},ticks:{color:'#6b6b8a',font:{family:'DM Mono'}}},
+        y:{grid:{color:'rgba(42,42,61,.4)'},ticks:{color:'#6b6b8a',font:{family:'DM Mono'},stepSize:1},beginAtZero:true}
+      },
+      interaction:{mode:'nearest',axis:'x',intersect:false},
+      animation:{duration:900}
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+//  BOOT
+// ══════════════════════════════════════════
+maybeSeed();
+lucide.createIcons();
+renderDashboard();
+</script>
+</body>
+</html>
